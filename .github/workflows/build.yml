@@ -1,0 +1,60 @@
+name: Build OpenWrt 25.12.7 ESXi
+on:
+  workflow_dispatch:
+  watch:
+    types: [started]
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ack antlr3 asciidoc autoconf automake \
+            binutils-dev bison build-essential ccache cmake cpio curl \
+            device-tree-compiler fastjar flex gawk gettext gcc-multilib \
+            git gperf haveged help2man intltool lib32gcc-s1 libelf-dev \
+            libglib2.0-dev libgmp3-dev libltdl-dev libmpc-dev libmpfr-dev \
+            libncurses5-dev libncursesw5-dev libssl-dev libtool libudev-dev \
+            libz-dev lzma make ninja-build python3 python3-pyelftools \
+            quilt rsync scons squashfs-tools subversion swig texinfo \
+            uglifyjs upx-ucl unzip vim wget xmlto xxd zlib1g-dev qemu-utils
+      - name: Clone OpenWrt v25.12.7
+        run: |
+          # 若提示 tag 不存在，先执行 git ls-remote --tags https://github.com/openwrt/openwrt 确认实际标签名
+          git clone --depth=1 --branch v25.12.7 https://github.com/openwrt/openwrt openwrt
+          cd openwrt
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+      - name: Apply custom config
+        run: |
+          cd openwrt
+          rm -f .config
+          cp ../.config .config
+          [ -f ../diy.sh ] && bash ../diy.sh
+          # feed 有变更，必须重新 update/install 并清掉旧配置缓存
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+          rm -rf tmp
+          make defconfig
+      - name: Compile
+        run: |
+          cd openwrt
+          make download -j8
+          make -j$(nproc) || make -j1 V=s
+      - name: Collect ESXi images
+        run: |
+          cd openwrt/bin/targets/x86/64
+          mkdir -p esxi_out
+          cp *esxi*.vmdk esxi_out/ 2>/dev/null || true
+          cp *.vmdk esxi_out/ 2>/dev/null || true
+          cp *.img.gz esxi_out/ 2>/dev/null || true
+          ls -lh esxi_out/
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: openwrt-25.12.7-esxi
+          path: openwrt/bin/targets/x86/64/esxi_out/
+          retention-days: 7
