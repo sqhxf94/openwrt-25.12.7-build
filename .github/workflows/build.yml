@@ -32,8 +32,8 @@ jobs:
           echo "----- repo tree -----"
           find "$GITHUB_WORKSPACE" -maxdepth 3 -not -path '*/.git/*' -not -path '*/openwrt/*' | sort
           echo "---------------------"
-          CFG="$(find "$GITHUB_WORKSPACE" -maxdepth 2 -name '.config' -not -path '*/openwrt/*' | head -n1)"
-          DIY="$(find "$GITHUB_WORKSPACE" -maxdepth 2 -name 'diy.sh'   -not -path '*/openwrt/*' | head -n1)"
+          CFG="$(find "$GITHUB_WORKSPACE" -name .git -prune -o -name openwrt -prune -o -name '.config' -print | head -n1)"
+          DIY="$(find "$GITHUB_WORKSPACE" -name .git -prune -o -name openwrt -prune -o -name 'diy.sh' -print | head -n1)"
           echo "FOUND_CONFIG=$CFG"
           echo "FOUND_DIY=$DIY"
           if [ -z "$CFG" ]; then
