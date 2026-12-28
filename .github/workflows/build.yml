@@ -25,16 +25,29 @@ jobs:
         run: |
           # 若提示 tag 不存在，先执行 git ls-remote --tags https://github.com/openwrt/openwrt 确认实际标签名
           git clone --depth=1 --branch v25.12.7 https://github.com/openwrt/openwrt openwrt
-          cd openwrt
-          ./scripts/feeds update -a
-          ./scripts/feeds install -a
       - name: Apply custom config
         run: |
+          echo "PWD=$(pwd)"
+          echo "WORKSPACE=$GITHUB_WORKSPACE"
+          echo "----- repo tree -----"
+          find "$GITHUB_WORKSPACE" -maxdepth 3 -not -path '*/.git/*' -not -path '*/openwrt/*' | sort
+          echo "---------------------"
+          CFG="$(find "$GITHUB_WORKSPACE" -maxdepth 2 -name '.config' -not -path '*/openwrt/*' | head -n1)"
+          DIY="$(find "$GITHUB_WORKSPACE" -maxdepth 2 -name 'diy.sh'   -not -path '*/openwrt/*' | head -n1)"
+          echo "FOUND_CONFIG=$CFG"
+          echo "FOUND_DIY=$DIY"
+          if [ -z "$CFG" ]; then
+            echo "::error::.config not found in repo, check its location"
+            exit 1
+          fi
           cd openwrt
           rm -f .config
-          cp ../.config .config
-          [ -f ../diy.sh ] && bash ../diy.sh
-          # feed 有变更，必须重新 update/install 并清掉旧配置缓存
+          cp "$CFG" .config
+          if [ -n "$DIY" ]; then
+            bash "$DIY"
+          else
+            echo "diy.sh not found, skip custom feeds"
+          fi
           ./scripts/feeds update -a
           ./scripts/feeds install -a
           rm -rf tmp
